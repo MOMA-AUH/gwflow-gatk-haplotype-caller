@@ -1,6 +1,9 @@
 name: runtime
 channels:
   - conda-forge
+  - bioconda
   - nodefaults
 dependencies:
-  - python >=3.12.12,<3.13
+  - gatk4=4.6.2.0
+  - openjdk=17.0.21.1
+  - samtools=1.25
