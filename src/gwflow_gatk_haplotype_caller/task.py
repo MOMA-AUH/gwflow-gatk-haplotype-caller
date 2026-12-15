@@ -5,8 +5,7 @@ from pathlib import Path
 
 from gwflow import Task, task_template
 
-from .inputs import TextInput
-from .parameters import CountParameters
+from .inputs import AlignmentInputs
 from .resources import Resources
 
 
@@ -23,38 +22,47 @@ def _image(path):
 
 
 @task_template
-def count_lines(
+def haplotype_caller(
     *,
-    text: TextInput,
-    parameters: CountParameters,
+    alignment: AlignmentInputs,
     resources: Resources = Resources(),
     image: str | Path | None = None,
 ) -> Task:
-    """Retain the number of UTF-8 lines meeting the requested length."""
-    if not isinstance(text, TextInput) or not isinstance(parameters, CountParameters):
-        raise TypeError("Expected TextInput and CountParameters")
+    """Call germline variants and retain a BGZF-compressed VCF and Tabix index."""
+    if not isinstance(alignment, AlignmentInputs):
+        raise TypeError("Expected AlignmentInputs")
     if not isinstance(resources, Resources):
         raise TypeError("Expected Resources")
-    task = Task(inputs=[text.path])
+    staged = {
+        "alignment.cram": alignment.cram,
+        "alignment.cram.crai": alignment.crai,
+        "reference.fa": alignment.reference,
+        "reference.fa.fai": alignment.fai,
+        "reference.dict": alignment.sequence_dict,
+    }
+    inputs = list(staged.values())
+    vcf = "variants.vcf.gz"
+    index = f"{vcf}.tbi"
+    task = Task(inputs=inputs)
     target = task.target(
-        "count",
-        inputs=[text.path],
-        stage_as={"input.txt": text.path},
-        outputs=["count.txt"],
+        "call",
+        inputs=inputs,
+        stage_as=staged,
+        outputs=[vcf, index],
         cores=1,
-        memory=resources.memory,
+        memory=f"{resources.memory_gib}g",
         walltime=resources.walltime,
         image=_image(image),
     )
-    # Include the computation and its effective arguments in the tracked command.
-    program = (
-        "import sys\n"
-        "minimum = int(sys.argv[1])\n"
-        "with open('input.txt', encoding='utf-8') as lines:\n"
-        "    print(sum(len(line.rstrip('\\n')) >= minimum for line in lines))"
-    )
-    command = ["micromamba", "run", "-p", "/opt/conda/envs/runtime",
-               "python", "-Ic", program, str(parameters.minimum_length)]
-    target << shlex.join(command) + " > count.txt"
-    task.retain("count", source=target.output("count.txt"), path="count.txt")
+    # Leave one quarter of the allocation for native memory and other JVM overhead.
+    java_options = f"-Xmx{resources.memory_gib * 768}m -XX:ActiveProcessorCount=1"
+    target << shlex.join([
+        "micromamba", "run", "-p", "/opt/conda/envs/runtime",
+        "gatk", "--java-options", java_options, "HaplotypeCaller",
+        "-R", "reference.fa", "-I", "alignment.cram", "--read-index", "alignment.cram.crai",
+        "-O", vcf, "--emit-ref-confidence", "NONE",
+        "--create-output-variant-index", "true", "--native-pair-hmm-threads", "1",
+    ])
+    task.retain("vcf", source=target.output(vcf), path=vcf)
+    task.retain("tbi", source=target.output(index), path=index)
     return task

@@ -1,6 +1,5 @@
-from .inputs import TextInput
-from .parameters import CountParameters
+from .inputs import AlignmentInputs
 from .resources import Resources
-from .task import count_lines
+from .task import haplotype_caller
 
-__all__ = ["TextInput", "CountParameters", "Resources", "count_lines"]
+__all__ = ["AlignmentInputs", "Resources", "haplotype_caller"]

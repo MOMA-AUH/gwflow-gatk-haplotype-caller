@@ -26,7 +26,11 @@ test:
   imports:
     - gwflow_gatk_haplotype_caller
   commands:
-    - python -c "from gwflow_gatk_haplotype_caller import TextInput, CountParameters, count_lines"
+    - >-
+      python -c "from gwflow_gatk_haplotype_caller import AlignmentInputs, Resources, haplotype_caller;
+      task = haplotype_caller(alignment=AlignmentInputs('reads.cram', 'reads.crai',
+      'reference.fa', 'reference.fa.fai', 'reference.dict'),
+      image='/test/runtime.sif'); assert set(task.retained) == {'vcf', 'tbi'}"
     - python -c "import json; from importlib.resources import files; json.loads(files('gwflow_gatk_haplotype_caller').joinpath('image-manifest.json').read_text())"
 
 about:

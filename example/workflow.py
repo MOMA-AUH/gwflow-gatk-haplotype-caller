@@ -1,19 +1,23 @@
 import os
-import tomllib
-from pathlib import Path
 
 from gwflow import Workflow
-from gwflow_gatk_haplotype_caller import CountParameters, TextInput, count_lines
+from gwflow_gatk_haplotype_caller import AlignmentInputs, haplotype_caller
 
-profile = tomllib.loads(Path(__file__).with_name("profile.toml").read_text())
-gwf = Workflow(defaults={"cores": 1, "memory": "1g", "walltime": "00:10:00"})
-gwf.task(
-    count_lines(
-        text=TextInput("lines.txt"),
-        parameters=CountParameters(**profile["count"]),
+gwf = Workflow()
+calls = gwf.task(
+    haplotype_caller(
+        alignment=AlignmentInputs(
+            cram="alignment.cram",
+            crai="alignment.cram.crai",
+            reference="reference.fa",
+            fai="reference.fa.fai",
+            sequence_dict="reference.dict",
+        ),
         image=os.environ.get("WORKFLOW_SIF"),
     ),
-    alias="summary",
+    alias="variants",
     key="example",
-    result_dir="summary",
+    result_dir="variants",
 )
+vcf = calls.outputs["vcf"]
+tbi = calls.outputs["tbi"]

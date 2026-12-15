@@ -19,7 +19,5 @@ From: mambaorg/micromamba@sha256:07f1a5db3a545a0b1b0b1c8835ba654b67a8479ec77513f
     XDG_CACHE_HOME=$(mktemp -d)
     export XDG_CACHE_HOME
     trap 'rm -rf -- "$XDG_CACHE_HOME"' EXIT
-    micromamba run -p /opt/conda/envs/runtime python -Ic '
-import os, sys
-assert os.environ["CONDA_PREFIX"] == sys.prefix == "/opt/conda/envs/runtime"
-'
+    micromamba run -p /opt/conda/envs/runtime gatk --version
+    micromamba run -p /opt/conda/envs/runtime samtools --version

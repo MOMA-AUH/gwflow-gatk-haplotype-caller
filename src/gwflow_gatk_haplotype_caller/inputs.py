@@ -1,11 +1,23 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from gwflow.workflow import RetainedOutput
+
 
 @dataclass(frozen=True)
-class TextInput:
-    path: str | Path
+class AlignmentInputs:
+    """A sorted CRAM and CRAI, plus the matching FASTA, FAI, and sequence dictionary."""
+
+    cram: str | Path | RetainedOutput
+    crai: str | Path | RetainedOutput
+    reference: str | Path | RetainedOutput
+    fai: str | Path | RetainedOutput
+    sequence_dict: str | Path | RetainedOutput
 
     def __post_init__(self):
-        if not isinstance(self.path, (str, Path)) or not Path(self.path).name:
-            raise ValueError("Provide a text file path")
+        for name in ("cram", "crai", "reference", "fai", "sequence_dict"):
+            value = getattr(self, name)
+            if isinstance(value, RetainedOutput):
+                continue
+            if not isinstance(value, (str, Path)) or not Path(value).name:
+                raise ValueError(f"{name} must be a file path or a retained gwflow output")
