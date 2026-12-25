@@ -1,12 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-try:
-    from gwflow.authoring.workflow import RetainedOutput
-except ModuleNotFoundError as error:
-    if error.name != "gwflow.authoring":
-        raise
-    from gwflow.workflow import RetainedOutput  # gwflow 1.1.0
+from gwflow.authoring.workflow import RetainedOutput
 
 
 @dataclass(frozen=True)
